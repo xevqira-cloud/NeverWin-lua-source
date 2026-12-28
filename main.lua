@@ -1,5 +1,310 @@
+-- Made by : xevqire and BoyKisser | Last update 28.12.2026
+local PRELOADED_ICONS = {}
+do
+	local npc = game:GetService("Players")
+	local rs = game:GetService("ReplicatedStorage")
+	local lp = npc.LocalPlayer
+	local okPg, pg = pcall(function() return lp and lp:WaitForChild("PlayerGui", 5) end)
+	if not okPg then pg = nil end
 
--- Original features & design: xevqire and BoyKisser
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "NW_IconLoader"
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	gui.DisplayOrder = 1000
+	gui.Parent = pg or (lp and lp:FindFirstChildOfClass("PlayerGui"))
+
+	local card = Instance.new("Frame")
+	card.Name = "Loader"
+	card.Size = UDim2.fromOffset(340, 64)
+	card.Position = UDim2.new(0.5, -170, 0, 32)
+	card.BackgroundColor3 = Color3.fromRGB(18, 22, 32)
+	card.BorderSizePixel = 0
+	card.ZIndex = 10
+	card.Parent = gui
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 10)
+	corner.Parent = card
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = Color3.fromRGB(70, 82, 110)
+	stroke.Thickness = 1
+	stroke.Transparency = 0.35
+	stroke.Parent = card
+
+	local pctLabel = Instance.new("TextLabel")
+	pctLabel.BackgroundTransparency = 1
+	pctLabel.Text = "0%"
+	pctLabel.TextSize = 14
+	pctLabel.Font = Enum.Font.GothamBold
+	pctLabel.TextColor3 = Color3.fromRGB(235, 245, 255)
+	pctLabel.TextXAlignment = Enum.TextXAlignment.Right
+	pctLabel.Size = UDim2.new(1, -24, 0, 18)
+	pctLabel.Position = UDim2.fromOffset(12, 7)
+	pctLabel.ZIndex = 11
+	pctLabel.Parent = card
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Text = "NEVER.WIN  |  LOADING ICONS"
+	title.TextSize = 10
+	title.Font = Enum.Font.GothamMedium
+	title.TextColor3 = Color3.fromRGB(150, 165, 190)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.Size = UDim2.new(1, -80, 0, 18)
+	title.Position = UDim2.fromOffset(12, 7)
+	title.ZIndex = 11
+	title.Parent = card
+
+	local track = Instance.new("Frame")
+	track.Size = UDim2.new(1, -24, 0, 8)
+	track.Position = UDim2.fromOffset(12, 30)
+	track.BackgroundColor3 = Color3.fromRGB(10, 13, 20)
+	track.BorderSizePixel = 0
+	track.ZIndex = 11
+	track.Parent = card
+	local trackCorner = Instance.new("UICorner")
+	trackCorner.CornerRadius = UDim.new(0, 4)
+	trackCorner.Parent = track
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(0, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(75, 200, 95)
+	fill.BorderSizePixel = 0
+	fill.ZIndex = 12
+	fill.Parent = track
+	local fillCorner = Instance.new("UICorner")
+	fillCorner.CornerRadius = UDim.new(0, 4)
+	fillCorner.Parent = fill
+
+	local status = Instance.new("TextLabel")
+	status.BackgroundTransparency = 1
+	status.Text = "Checking icons..."
+	status.TextSize = 9
+	status.Font = Enum.Font.Gotham
+	status.TextColor3 = Color3.fromRGB(130, 145, 170)
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.Size = UDim2.new(1, -24, 0, 14)
+	status.Position = UDim2.fromOffset(12, 44)
+	status.ZIndex = 11
+	status.Parent = card
+
+	local cacheHolder = Instance.new("Frame")
+	cacheHolder.Size = UDim2.fromOffset(1, 1)
+	cacheHolder.Position = UDim2.fromOffset(-1200, -1200)
+	cacheHolder.BackgroundTransparency = 1
+	cacheHolder.BorderSizePixel = 0
+	cacheHolder.Parent = gui
+
+	local function setProgress(p, msg)
+		p = math.clamp(math.floor(p + 0.5), 0, 100)
+		fill.Size = UDim2.fromScale(p / 100, 1)
+		pctLabel.Text = p .. "%"
+		if msg then status.Text = msg end
+	end
+
+	local GENERIC = {
+		image = true, icon = true, texture = true, decal = true, imagelabel = true,
+		imagebutton = true, thumbnail = true, iconimage = true, itemicon = true,
+		portrait = true, face = true, avatar = true, headshot = true,
+	}
+	local BAD = { "face", "avatar", "headshot", "thumb", "username", "usericon", "badge", "emote", "loading", "placeholder", "default" }
+	local ICON_ATTRS = { "Icon", "IconId", "Image", "ImageId", "Texture", "TextureId", "ItemIcon", "ImageUrl", "IconImage" }
+
+	local function cleanKey(s)
+		return tostring(s or ""):lower():gsub("[^%w]", "")
+	end
+
+	local function isSafeKey(k)
+		k = tostring(k or ""):lower()
+		if k == "" or GENERIC[k] or #k < 2 then return false end
+		for _, b in ipairs(BAD) do
+			if k:find(b, 1, true) then return false end
+		end
+		return true
+	end
+
+	local function normImage(v)
+		if type(v) ~= "string" or v == "" then return nil end
+		local id = v:match("%d+")
+		if id == "0" then return nil end
+		local out
+		if v:find("rbxassetid://") or v:find("rbxasset://") or v:find("^https?://") then out = v
+		elseif id and #v < 32 then out = "rbxassetid://" .. id
+		else return nil end
+		local low = out:lower()
+		if low:find("textures/face", 1, true) or low:find("avatar", 1, true) or low:find("headshot", 1, true)
+			or low:find("thumbnails", 1, true) or low:find("users/", 1, true) then
+			return nil
+		end
+		return out
+	end
+
+	local function attrImage(inst)
+		for _, a in ipairs(ICON_ATTRS) do
+			local ok, v = pcall(function() return inst:GetAttribute(a) end)
+			if ok then
+				local img = normImage(v)
+				if img then return img end
+			end
+		end
+		return nil
+	end
+
+	-- Collect (keys, image) only from item/hotbar subtrees, never avatar/face UI.
+	local candidates = {}
+	local seenSource = {}
+	local warmed = {}
+
+	local function addCandidate(inst, extraKeys)
+		local raw = attrImage(inst)
+		if not raw and (inst:IsA("ImageLabel") or inst:IsA("ImageButton")) then
+			raw = normImage(inst.Image)
+		elseif not raw and (inst:IsA("Decal") or inst:IsA("Texture")) then
+			raw = normImage(inst.Texture)
+		end
+		local img = normImage(raw)
+		if not img then return end
+		local keys = {}
+		local function addKey(k)
+			k = cleanKey(k)
+			if isSafeKey(k) then keys[#keys + 1] = k end
+		end
+		addKey(inst.Name)
+		local okAttrs, attrs = pcall(function() return inst:GetAttributes() end)
+		if okAttrs and attrs then
+			for k, v in pairs(attrs) do
+				if tostring(k):lower():find("id") or tostring(k):lower():find("item") then
+					addKey(tostring(v))
+				end
+			end
+		end
+		local par = inst.Parent
+		if par then
+			addKey(par.Name)
+			for _, a in ipairs({ "ItemName", "Item", "ItemId", "Id", "Name" }) do
+				local okA, v = pcall(function() return par:GetAttribute(a) end)
+				if okA and v ~= nil then addKey(tostring(v)) end
+			end
+			local okSibs, sibs = pcall(function() return par:GetChildren() end)
+			if okSibs then
+				for _, s in ipairs(sibs) do
+					if s:IsA("TextLabel") and s.Text ~= "" then addKey(s.Text) end
+				end
+			end
+		end
+		if extraKeys then
+			for _, k in ipairs(extraKeys) do addKey(k) end
+		end
+		if #keys == 0 then return end
+		candidates[#candidates + 1] = { keys = keys, image = img }
+	end
+
+	local function safeBranch(inst)
+		local cur = inst
+		for _ = 1, 6 do
+			if not cur or cur == game then break end
+			local n = string.lower(cur.Name)
+			if n:find("avatar") or n:find("face") or n:find("character") or n:find("headshot") then
+				return false
+			end
+			cur = cur.Parent
+		end
+		return true
+	end
+
+	local function scanRoot(root, onlyItemFolders)
+		if not root then return end
+		local ok, list = pcall(function() return root:GetDescendants() end)
+		if not ok then return end
+		for _, d in ipairs(list) do
+			if seenSource[d] then continue end
+			seenSource[d] = true
+			if not safeBranch(d) then continue end
+			local path = ""
+			local par = d.Parent
+			for _ = 1, 4 do
+				if not par then break end
+				path = path .. " " .. string.lower(par.Name)
+				par = par.Parent
+			end
+			if onlyItemFolders then
+				local hit = path:find("items") or path:find("assets") or path:find("icons") or path:find("hotbar") or path:find("inventory")
+				if not hit then continue end
+			end
+			local isImg = d:IsA("ImageLabel") or d:IsA("ImageButton") or d:IsA("Decal") or d:IsA("Texture")
+			local hasAttr = attrImage(d) ~= nil
+			if isImg or hasAttr then
+				pcall(function() addCandidate(d) end)
+			end
+		end
+	end
+
+	local function collect()
+		local okAssets, assets = pcall(function() return rs:FindFirstChild("Assets", true) end)
+		if okAssets and assets then scanRoot(assets, false) end
+		scanRoot(rs, true)
+		local okSg, sg = pcall(function() return game:GetService("StarterGui") end)
+		if okSg and sg then scanRoot(sg, true) end
+		if pg then
+			for _, name in ipairs({ "HUD", "InventoryGui" }) do
+				local okF, f = pcall(function() return pg:FindFirstChild(name) end)
+				if okF and f then scanRoot(f, false) end
+			end
+		end
+		-- Local hotbar slots expose their item image directly
+		if pg then
+			local okH, h = pcall(function() return pg:FindFirstChild("HUD") and pg.HUD:FindFirstChild("Hotbar") end)
+			if okH and h then
+				for _, slot in ipairs(h:GetChildren()) do
+					local n = string.lower(slot.Name)
+					if n:find("slot") then
+						pcall(function() addCandidate(slot, { slot.Name }) end)
+					end
+				end
+			end
+		end
+	end
+
+	setProgress(6, "Checking icons...")
+	collect()
+	setProgress(24, "Found " .. #candidates .. " sources")
+
+	local iconCount, warmCount = 0, 0
+	local MAX_WARM = 180
+	local n = #candidates
+	for i = 1, n do
+		local c = candidates[i]
+		for _, k in ipairs(c.keys) do
+			if not PRELOADED_ICONS[k] then
+				PRELOADED_ICONS[k] = c.image
+				iconCount = iconCount + 1
+			end
+		end
+		if warmCount < MAX_WARM and not warmed[c.image] then
+			warmed[c.image] = true
+			local ok = pcall(function()
+				local img = Instance.new("ImageLabel")
+				img.Size = UDim2.fromOffset(16, 16)
+				img.BackgroundTransparency = 1
+				img.Image = c.image
+				img.Parent = cacheHolder
+			end)
+			if ok then warmCount = warmCount + 1 end
+		end
+		if i % 12 == 0 then
+			setProgress(24 + (i / math.max(n, 1)) * 62, "Loading " .. warmCount .. " icons...")
+			task.wait()
+		end
+	end
+	setProgress(90, "Ready (" .. iconCount .. " icons)")
+
+	for step = 1, 10 do
+		setProgress(90 + step)
+		task.wait(0.05)
+	end
+	setProgress(100, "Ready")
+
+	pcall(function() gui:Destroy() end)
+end
 
 local library = loadstring(game:HttpGet("https://raw.githubusercontent.com/bouibot/noname.hack/main/lib.lua"))()
 warn("[NeverWIN] library loaded")
@@ -575,6 +880,8 @@ local C = {
 
 local Runtime = {
 	defaultAmbient = Services.Lighting.Ambient,
+	defaultColorShiftBottom = Services.Lighting.ColorShift_Bottom,
+	defaultColorShiftTop = Services.Lighting.ColorShift_Top,
 	defaultFov = Env.camera and Env.camera.FieldOfView or 70,
 	unloaded = false,
 	connections = {},
@@ -617,6 +924,9 @@ local state = {
 	silentFov = 220,
 	silentShowFov = false,
 	silentFovColor = Env.WHITE,
+	silentFovRainbow = false,
+	silentFovOutline = false,
+	silentFovOutlineStrength = 1,
 	silentFovFilled = false,
 	silentFovFillColor = Env.WHITE,
 	silentFovFillStrength = 20,
@@ -652,6 +962,9 @@ local state = {
 	fovRadius = 180,
 	fovStyle = 1,
 	fovColor = Env.WHITE,
+	fovRainbow = false,
+	fovOutline = false,
+	fovOutlineStrength = 1,
 	fovFilled = false,
 	fovFillColor = Env.WHITE,
 	fovFillStrength = 25,
@@ -720,6 +1033,9 @@ local state = {
 	espVisibleCheck = false,
 	espVisibleCheckColor = Env.WHITE,
 	espIcons = true,
+	slotsPanel = true,
+	slotsCount = 5,
+	slotsSize = 42,
 
 	entityEsp = false,
 	entityEspBox = true,
@@ -770,6 +1086,9 @@ local state = {
 
 	fovChanger = false,
 	fovValue = 70,
+	zoomArmed = true,
+	zoomStrength = 3,
+	rmbFovBoost = true,
 	motionBlur = false,
 	motionBlurStrength = 50,
 	antiAfk = false,
@@ -1017,6 +1336,7 @@ local aim = {
 	bindActive = false,
 	fovAngleDeg = 0,
 	silentFovAngleDeg = 0,
+	circleBoost = 1,
 	targetsCache = {},
 	masterCache = {},
 	lastScan = 0,
@@ -1048,11 +1368,22 @@ do
 	}, aimOverlay)
 	UI.corner(silentFovFillFrame, 9999)
 
-	local fovRing = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(360, 360), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+	local outlineBySegList = {}
+	local BLACK = Color3.new(0, 0, 0)
+
+	local fovRingOutline = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(360, 360), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+	UI.corner(fovRingOutline, 9999)
+	local fovRingOutlineStroke = UI.stroke(fovRingOutline, BLACK, 4.4, 0)
+
+	local fovRing = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(360, 360), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 4 }, aimOverlay)
 	UI.corner(fovRing, 9999)
 	local fovRingStroke = UI.stroke(fovRing, state.fovColor, 1.6, 0)
 
-	local silentFovRing = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(440, 440), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+	local silentFovRingOutline = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(440, 440), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+	UI.corner(silentFovRingOutline, 9999)
+	local silentFovRingOutlineStroke = UI.stroke(silentFovRingOutline, BLACK, 4.4, 0)
+
+	local silentFovRing = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(440, 440), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 4 }, aimOverlay)
 	UI.corner(silentFovRing, 9999)
 	local silentFovRingStroke = UI.stroke(silentFovRing, state.silentFovColor, 1.6, 0)
 
@@ -1076,15 +1407,24 @@ do
 
 	local FOV_SEGMENTS = 48
 	local fovSegFrames, silentFovSegFrames = {}, {}
+	local fovSegOutlines, silentFovSegOutlines = {}, {}
 	for i = 1, FOV_SEGMENTS do
-		local seg = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = state.fovColor, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+		local os1 = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = BLACK, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+		UI.corner(os1, 3)
+		fovSegOutlines[i] = os1
+		local seg = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = state.fovColor, BorderSizePixel = 0, Visible = false, ZIndex = 4 }, aimOverlay)
 		UI.corner(seg, 2)
 		fovSegFrames[i] = seg
 
-		local sSeg = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = state.silentFovColor, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+		local os2 = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = BLACK, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
+		UI.corner(os2, 3)
+		silentFovSegOutlines[i] = os2
+		local sSeg = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = state.silentFovColor, BorderSizePixel = 0, Visible = false, ZIndex = 4 }, aimOverlay)
 		UI.corner(sSeg, 2)
 		silentFovSegFrames[i] = sSeg
 	end
+	outlineBySegList[fovSegFrames] = { ring = fovRingOutline, ringStroke = fovRingOutlineStroke, segs = fovSegOutlines }
+	outlineBySegList[silentFovSegFrames] = { ring = silentFovRingOutline, ringStroke = silentFovRingOutlineStroke, segs = silentFovSegOutlines }
 
 	local snaplineOutline = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Env.BLACK, BackgroundTransparency = 0.4, BorderSizePixel = 0, Visible = false, ZIndex = 3 }, aimOverlay)
 	local snaplineFrame = UI.new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = state.aimSnaplineColor, BackgroundTransparency = 0.1, BorderSizePixel = 0, Visible = false, ZIndex = 4 }, aimOverlay)
@@ -1096,6 +1436,14 @@ do
 	function aim.isEngaged()
 		if Runtime.unloaded or not state.aimbot then return false end
 		return aim.bindActive == true
+	end
+
+	function aim.rmbCircleBoostTarget()
+		if not state.rmbFovBoost then return 1 end
+		local char = Env.lp.Character
+		if not char or not char:FindFirstChildOfClass("Tool") then return 1 end
+		if not Services.UIS:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return 1 end
+		return 2
 	end
 
 	local function getAimOriginScreen(cam)
@@ -1581,7 +1929,7 @@ do
 	function aim.findBestAimTarget(cam)
 		if not cam then return nil end
 		local origin2D = getAimOriginScreen(cam)
-		local best, bestDist2D = nil, state.fovRadius
+		local best, bestDist2D = nil, state.fovRadius * (aim.circleBoost or 1)
 
 		for _, c in ipairs(refreshTargetsCache(state.aimTeamCheck, state.aimNpcCheck, false)) do
 			if c.part and c.part.Parent and c.hum and c.hum.Health > 0 then
@@ -1611,7 +1959,7 @@ do
 	function aim.findBestSilentTarget(cam)
 		if not cam or not state.silentAim then return nil end
 		local origin2D = getSilentOriginScreen(cam)
-		local best, bestDist2D = nil, state.silentFov
+		local best, bestDist2D = nil, state.silentFov * (aim.circleBoost or 1)
 
 		for _, c in ipairs(refreshTargetsCache(state.silentTeamCheck, state.silentNpcCheck, state.silentIgnoreForceField)) do
 			if c.model and c.model.Parent and c.hum and c.hum.Health > 0 then
@@ -1691,9 +2039,28 @@ do
 		cam.CFrame = alpha >= 0.999 and desiredCF or cam.CFrame:Lerp(desiredCF, alpha)
 	end
 
-	local function renderCircleRing(origin2D, radius, col, style, rotate, speed, angleRefName, segList, fillFrame, fillEnabled, fillCol, fillStrength, dt, ringFrame, ringStroke)
+	local function renderCircleRing(origin2D, radius, col, style, rotate, speed, angleRefName, segList, fillFrame, fillEnabled, fillCol, fillStrength, dt, ringFrame, ringStroke, rainbow, outlineEnabled, outlineStrength)
 		aim[angleRefName] = rotate and ((aim[angleRefName] + speed * math.max(dt, 0.001)) % 360) or 0
 		local baseRad = math.rad(aim[angleRefName])
+
+		local hue = (os.clock() * 0.35) % 1
+		if rainbow then
+			col = Color3.fromHSV(hue, 1, 1)
+			fillCol = col
+		end
+
+		local out = outlineBySegList[segList]
+		local oExtra = math.clamp(tonumber(outlineStrength) or 1, 0.5, 12)
+		if out then
+			local showRingOut = (outlineEnabled and style == 1)
+			out.ring.Visible = showRingOut
+			if showRingOut then
+				out.ring.Position = UDim2.fromOffset(origin2D.X, origin2D.Y)
+				out.ring.Size = UDim2.fromOffset(radius * 2, radius * 2)
+				out.ringStroke.Thickness = 1.6 + oExtra
+			end
+			for i = 1, FOV_SEGMENTS do out.segs[i].Visible = false end
+		end
 
 		fillFrame.Visible = fillEnabled
 		if fillEnabled then
@@ -1732,10 +2099,21 @@ do
 			seg.Visible = visibleSeg
 			if visibleSeg then
 				local ang = baseRad + (i - 1) * stepAngle
-				seg.BackgroundColor3 = segCol
+				if rainbow then
+					seg.BackgroundColor3 = Color3.fromHSV((hue + (i - 1) / FOV_SEGMENTS) % 1, 1, 1)
+				else
+					seg.BackgroundColor3 = segCol
+				end
 				seg.Size = UDim2.fromOffset(segLen, segThick)
 				seg.Position = UDim2.fromOffset(origin2D.X + math.cos(ang) * radius, origin2D.Y + math.sin(ang) * radius)
 				seg.Rotation = math.deg(ang + math.pi * 0.5)
+				if outlineEnabled and out then
+					local oSeg = out.segs[i]
+					oSeg.Visible = true
+					oSeg.Size = UDim2.fromOffset(segLen + oExtra, segThick + oExtra)
+					oSeg.Position = seg.Position
+					oSeg.Rotation = seg.Rotation
+				end
 			end
 		end
 	end
@@ -1743,6 +2121,11 @@ do
 	local function hideCircleRing(segList, fillFrame, ringFrame)
 		fillFrame.Visible = false
 		if ringFrame then ringFrame.Visible = false end
+		local out = outlineBySegList[segList]
+		if out then
+			out.ring.Visible = false
+			for i = 1, FOV_SEGMENTS do out.segs[i].Visible = false end
+		end
 		for i = 1, FOV_SEGMENTS do segList[i].Visible = false end
 	end
 
@@ -1875,6 +2258,12 @@ do
 	end
 
 	function aim.updateFovAndSnapline(cam, aimTarget, silentTarget, dt)
+		local boostTarget = Runtime.unloaded and 1 or aim.rmbCircleBoostTarget()
+		aim.circleBoost = (aim.circleBoost or 1) + (boostTarget - (aim.circleBoost or 1)) * math.clamp(math.max(dt or 1/60, 0) * 16, 0, 1)
+		if math.abs(boostTarget - aim.circleBoost) < 0.002 then aim.circleBoost = boostTarget end
+		local effAimFov = state.fovRadius * aim.circleBoost
+		local effSilentFov = state.silentFov * aim.circleBoost
+
 		local showAimFovNow = (not Runtime.unloaded) and state.showFov and (cam ~= nil)
 		local showSilentFovNow = (not Runtime.unloaded) and state.silentAim and state.silentShowFov and (cam ~= nil)
 		local showSnapNow = (not Runtime.unloaded) and state.aimbot and state.aimSnapline and (aimTarget ~= nil) and (aimTarget.screenPos ~= nil) and (cam ~= nil)
@@ -1892,10 +2281,10 @@ do
 
 		if showAimFovNow then
 			renderCircleRing(
-				getAimOriginScreen(cam), state.fovRadius, state.fovColor, state.fovStyle,
+				getAimOriginScreen(cam), effAimFov, state.fovColor, state.fovStyle,
 				state.fovRotate, state.fovRotateSpeed, "fovAngleDeg", fovSegFrames,
 				fovFillFrame, state.fovFilled, state.fovFillColor, state.fovFillStrength, dt,
-				fovRing, fovRingStroke
+				fovRing, fovRingStroke, state.fovRainbow, state.fovOutline, state.fovOutlineStrength
 			)
 		else
 			hideCircleRing(fovSegFrames, fovFillFrame, fovRing)
@@ -1903,10 +2292,10 @@ do
 
 		if showSilentFovNow then
 			renderCircleRing(
-				getSilentOriginScreen(cam), state.silentFov, state.silentFovColor, 1,
+				getSilentOriginScreen(cam), effSilentFov, state.silentFovColor, 1,
 				state.silentFovRotate, state.silentFovRotateSpeed, "silentFovAngleDeg", silentFovSegFrames,
 				silentFovFillFrame, state.silentFovFilled, state.silentFovFillColor, state.silentFovFillStrength, dt,
-				silentFovRing, silentFovRingStroke
+				silentFovRing, silentFovRingStroke, state.silentFovRainbow, state.silentFovOutline, state.silentFovOutlineStrength
 			)
 		else
 			hideCircleRing(silentFovSegFrames, silentFovFillFrame, silentFovRing)
@@ -1943,7 +2332,7 @@ do
 			end
 
 			local o = getSilentOriginScreen(cam)
-			local by = o.Y + (state.silentShowFov and state.silentFov or 40) + 22
+			local by = o.Y + (state.silentShowFov and effSilentFov or 40) + 22
 			local bw = 160
 			local hc = math.clamp(state.silentHitChance or 100, 0, 100)
 			local fillLen = hitScanCanHit and (bw * (hc / 100)) or 0
@@ -3074,9 +3463,29 @@ do
 end
 
 ---------------------------------------------------------------- Local helpers
+local fullBrightConn = nil
+local Light = Services.Lighting
+
+local function dofullbright()
+	if Runtime.unloaded or not state.fullbright then return end
+	Light.Ambient = Color3.new(1, 1, 1)
+	Light.ColorShift_Bottom = Color3.new(1, 1, 1)
+	Light.ColorShift_Top = Color3.new(1, 1, 1)
+end
+
 local function setFullBright(enabled)
 	state.fullbright = enabled
-	Services.Lighting.Ambient = enabled and Env.WHITE or Runtime.defaultAmbient
+	if enabled then
+		dofullbright()
+		if not fullBrightConn then
+			fullBrightConn = trackConn(Light.LightingChanged:Connect(dofullbright))
+		end
+	else
+		if fullBrightConn then pcall(function() fullBrightConn:Disconnect() end); fullBrightConn = nil end
+		Light.Ambient = Runtime.defaultAmbient
+		Light.ColorShift_Bottom = Runtime.defaultColorShiftBottom
+		Light.ColorShift_Top = Runtime.defaultColorShiftTop
+	end
 end
 
 local function setRemoveGrass(enabled)
@@ -3087,20 +3496,85 @@ local function setRemoveGrass(enabled)
 	end
 end
 
-local function applyFov()
-	if not Runtime.unloaded and state.fovChanger and workspace.CurrentCamera then
-		workspace.CurrentCamera.FieldOfView = state.fovValue
+-- FOV is applied after the game's own camera scripts (RenderPriority.Last) using our
+-- own smoothed value, so per-frame FOV resets from game scripts never cause jitter.
+local fovSmooth = { overriding = false, current = nil, baseFov = 70, returnTarget = 70 }
+local FOV_BIND_NAME = "NeverWinFovController"
+
+local function applyFov(dt)
+	if Runtime.unloaded then return end
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+
+	local zoomActive = state.zoomArmed and bindActive(binds.zoom)
+	local changerActive = state.fovChanger
+	local anyActive = changerActive or zoomActive
+	local dtVal = math.clamp(dt or (1 / 60), 0.001, 0.1)
+
+	if not fovSmooth.overriding and not changerActive then
+		Runtime.defaultFov = cam.FieldOfView
+	end
+
+	if not anyActive then
+		if fovSmooth.overriding then
+			local target = fovSmooth.returnTarget or Runtime.defaultFov or 70
+			local cur = fovSmooth.current or target
+			cur = cur + (target - cur) * math.clamp(dtVal * 14, 0, 1)
+			if math.abs(target - cur) < 0.1 then
+				cam.FieldOfView = target
+				fovSmooth.overriding = false
+				fovSmooth.current = nil
+			else
+				fovSmooth.current = cur
+				cam.FieldOfView = cur
+			end
+		end
+		return
+	end
+
+	if not fovSmooth.overriding then
+		fovSmooth.overriding = true
+		fovSmooth.baseFov = (not changerActive) and cam.FieldOfView or (Runtime.defaultFov or cam.FieldOfView)
+		fovSmooth.returnTarget = fovSmooth.baseFov
+		fovSmooth.current = cam.FieldOfView
+	end
+
+	local base = changerActive and (state.fovValue or 70) or fovSmooth.baseFov
+	if not changerActive then fovSmooth.returnTarget = fovSmooth.baseFov end
+
+	local target = base
+	if zoomActive then target = target / math.max(state.zoomStrength or 3, 1) end
+	target = math.clamp(target, 1, 120)
+
+	if zoomActive then
+		local cur = fovSmooth.current or target
+		cur = cur + (target - cur) * math.clamp(dtVal * 18, 0, 1)
+		if math.abs(target - cur) < 0.05 then cur = target end
+		fovSmooth.current = cur
+		cam.FieldOfView = cur
+	else
+		fovSmooth.current = target
+		cam.FieldOfView = target
 	end
 end
 
 local function restoreFov()
+	fovSmooth.overriding = false
+	fovSmooth.current = nil
 	if workspace.CurrentCamera then workspace.CurrentCamera.FieldOfView = Runtime.defaultFov end
 end
+
+Services.RunService:BindToRenderStep(FOV_BIND_NAME, Enum.RenderPriority.Last.Value, applyFov)
+trackConn({ Disconnect = function() pcall(Services.RunService.UnbindFromRenderStep, Services.RunService, FOV_BIND_NAME) end })
 
 trackConn(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 	if Runtime.unloaded then return end
 	Env.camera = workspace.CurrentCamera
-	if Env.camera then Runtime.defaultFov = Env.camera.FieldOfView; applyFov() end
+	if Env.camera then
+		fovSmooth.overriding = false
+		fovSmooth.current = nil
+		Runtime.defaultFov = Env.camera.FieldOfView
+	end
 end))
 
 ---------------------------------------------------------------- Motion Blur
@@ -4138,8 +4612,7 @@ do
 	end
 
 	local function applyHud()
-		local extra = state.espIcons and 28 or 0
-		hud.Size = UDim2.fromOffset(state.width, (styleHeights[state.style] or 72) + extra)
+		hud.Size = UDim2.fromOffset(state.width, styleHeights[state.style] or 72)
 		hudScale.Scale = state.scale / 100
 		for i, s in ipairs(styles) do s.frame.Visible = (i == state.style) end
 	end
@@ -4223,13 +4696,34 @@ local iconCtrl = {
 
 do
 	local SLOT_COUNT = 6
-	local CONTAINERS = { "Inventory", "Items", "Loadout", "Weapons", "Hotbar", "Gear", "Backpack" }
+	local CONTAINERS = { "Inventory", "Items", "Loadout", "Weapons", "Hotbar", "Gear", "Backpack", "Equipment", "Equipped" }
 	local ICON_ATTRS = { "Icon", "IconId", "Image", "ImageId", "Texture", "TextureId", "ItemIcon", "ImageUrl", "IconImage" }
-	local INV_ATTRS = { "Inventory", "Items", "Loadout", "Weapons", "Hotbar" }
+	local INV_ATTRS = { "Inventory", "Items", "Loadout", "Weapons", "Hotbar", "HotbarItems", "Equipment", "Equipped", "Slots" }
 	local GENERIC = { "imagelabel", "imagebutton", "icon", "image", "texture", "decal", "iconimage", "itemicon", "thumbnail" }
+	local BAD = { "face", "avatar", "headshot", "usericon", "username", "badge", "emote", "loading", "placeholder", "portrait" }
 
 	local function cleanKey(s)
 		return tostring(s or ""):lower():gsub("[^%w]", "")
+	end
+
+	local function safeKey(k)
+		k = tostring(k or ""):lower()
+		if k == "" or GENERIC[k] or #k < 2 then return false end
+		for _, b in ipairs(BAD) do
+			if k:find(b, 1, true) then return false end
+		end
+		return true
+	end
+
+	-- Never show an avatar/face thumbnail as an item icon
+	local function badImage(url)
+		if type(url) ~= "string" then return true end
+		local s = url:lower()
+		if s:find("rbxasset://textures/face", 1, true) or s:find("headshot", 1, true) or s:find("avatar", 1, true) then
+			return true
+		end
+		if s:find("thumbnails", 1, true) or s:find("users/", 1, true) then return true end
+		return false
 	end
 
 	local function hashColor(name)
@@ -4252,18 +4746,38 @@ do
 		if type(v) ~= "string" or v == "" then return nil end
 		local id = v:match("%d+")
 		if id == "0" then return nil end
-		if v:find("rbxassetid://") or v:find("rbxasset://") or v:find("^https?://") then return v end
-		if id and #v < 32 then return "rbxassetid://" .. id end
-		return nil
+		local out
+		if v:find("rbxassetid://") or v:find("rbxasset://") or v:find("^https?://") then out = v
+		elseif id and #v < 32 then out = "rbxassetid://" .. id
+		else return nil end
+		if badImage(out) then return nil end
+		return out
 	end
 
-	-- Index icon images found in local GUI and ReplicatedStorage by nearby names
+	-- Start from the clean dictionary built by the pre-script icon loader,
+	-- then index any additional icon images found locally (excluding avatar UI).
 	local function refreshIconMap()
 		local now = os.clock()
-		if now - iconCtrl.lastMap < 2 then return end
+		if iconCtrl.mapSeeded and now - iconCtrl.lastMap < 2 then return end
 		iconCtrl.lastMap = now
+		iconCtrl.mapSeeded = true
 		local map = iconCtrl.iconMap
 		table.clear(map)
+		for k, v in pairs(PRELOADED_ICONS) do
+			if safeKey(k) and not badImage(v) then map[k] = v end
+		end
+		local function safeBranch(inst)
+			local cur = inst
+			for _ = 1, 6 do
+				if not cur or cur == game then break end
+				local n = string.lower(cur.Name)
+				if n:find("avatar") or n:find("face") or n:find("character") or n:find("headshot") then
+					return false
+				end
+				cur = cur.Parent
+			end
+			return true
+		end
 		local roots = {}
 		local okPg, pg = pcall(function() return Env.lp and Env.lp:FindFirstChildOfClass("PlayerGui") end)
 		if okPg and pg then roots[#roots + 1] = pg end
@@ -4275,20 +4789,31 @@ do
 			local ok, list = pcall(function() return root:GetDescendants() end)
 			if not ok then continue end
 			for _, d in ipairs(list) do
+				if not safeBranch(d) then continue end
 				local raw = nil
 				if d:IsA("ImageLabel") or d:IsA("ImageButton") then
 					raw = d.Image
 				elseif d:IsA("Decal") or d:IsA("Texture") then
 					raw = d.Texture
 				end
+				if not raw then
+					for _, a in ipairs(ICON_ATTRS) do
+						local okA, av = pcall(function() return d:GetAttribute(a) end)
+						if okA and av ~= nil then raw = av; break end
+					end
+				end
 				local img = normImage(raw)
 				if img then
 					local keys = {}
 					local function addKey(k)
 						k = cleanKey(k)
-						if k ~= "" and not GENERIC[k] and #k >= 2 then keys[k] = true end
+						if safeKey(k) then keys[k] = true end
 					end
 					addKey(d.Name)
+					for _, a in ipairs({ "Id", "ItemId", "ItemName", "Item" }) do
+						local okA, v = pcall(function() return d:GetAttribute(a) end)
+						if okA and v ~= nil then addKey(tostring(v)) end
+					end
 					local par = d.Parent
 					if par then
 						addKey(par.Name)
@@ -4329,6 +4854,8 @@ do
 					if img then return img end
 				end
 				for _, d in ipairs(obj:GetDescendants()) do
+					local dn = string.lower(d.Name)
+					if dn:find("face") or dn:find("avatar") or dn:find("headshot") then continue end
 					if d:IsA("ImageLabel") or d:IsA("ImageButton") then
 						local img = normImage(d.Image)
 						if img then return img end
@@ -4345,12 +4872,20 @@ do
 		local img = fromInst(inst)
 		if img then return img end
 		local key = cleanKey(name)
-		if key ~= "" then
+		if safeKey(key) then
 			refreshIconMap()
+			if PRELOADED_ICONS[key] and not badImage(PRELOADED_ICONS[key]) then return PRELOADED_ICONS[key] end
 			if iconCtrl.iconMap[key] then return iconCtrl.iconMap[key] end
+			local best, bestLen = nil, 0
 			for k, v in pairs(iconCtrl.iconMap) do
-				if #k >= 3 and (key:find(k, 1, true) or k:find(key, 1, true)) then return v end
+				if safeKey(k) and #k >= 4 then
+					local hit = key:find(k, 1, true) or k:find(key, 1, true)
+					if hit and #k > bestLen and #k >= math.min(#key, 4) then
+						best, bestLen = v, #k
+					end
+				end
 			end
+			if best then return best end
 		end
 		return nil
 	end
@@ -4407,14 +4942,37 @@ do
 				for _, aname in ipairs(INV_ATTRS) do
 					local okVal, val = pcall(function() return holder:GetAttribute(aname) end)
 					if okVal then
-						if type(val) == "table" then
-							for _, v in pairs(val) do
-								if typeof(v) == "Instance" then add(v.Name, v) else add(tostring(v), nil) end
+						local function addList(tbl)
+							local ordered = {}
+							for i = 1, 12 do
+								if tbl[i] ~= nil then ordered[#ordered + 1] = tbl[i] end
 							end
+							if #ordered == 0 then
+								for _, v in pairs(tbl) do ordered[#ordered + 1] = v end
+							end
+							for _, v in ipairs(ordered) do
+								if typeof(v) == "Instance" then
+									add(v.Name, v)
+								elseif type(v) == "table" then
+									local id = v.id or v.Id or v.itemId or v.ItemId or v.item or v.Item or v.name or v.Name
+									if id ~= nil then add(tostring(id), nil) end
+								elseif v ~= nil then
+									add(tostring(v), nil)
+								end
+							end
+						end
+						if type(val) == "table" then
+							addList(val)
 						elseif type(val) == "string" then
+							if val:find("[", 1, true) or val:find("{", 1, true) then
+								local okJson, decoded = pcall(function() return game:GetService("HttpService"):JSONDecode(val) end)
+								if okJson and type(decoded) == "table" then
+									addList(decoded)
+								end
+							end
 							for w in val:gmatch("[^,;|]+") do
 								local s = w:match("^%s*(.-)%s*$")
-								if s ~= "" then add(s, nil) end
+								if s ~= "" and not s:find("[{%[]") then add(s, nil) end
 							end
 						end
 					end
@@ -4428,7 +4986,7 @@ do
 		return cache
 	end
 
-	local function applySlot(slot, it)
+		local function applySlot(slot, it)
 		if it then
 			slot.frame.BackgroundColor3 = it.color
 			slot.frame.BackgroundTransparency = 0.25
@@ -4529,19 +5087,19 @@ do
 		end
 	end
 
-	-- 6 small slots along the bottom of Target HUD
-	local function buildHudRow()
-		local row = UI.new("Frame", {
-			Name = "IconRow", Size = UDim2.new(1, -20, 0, 20),
-			Position = UDim2.new(0, 10, 1, -25),
-			BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 6, Visible = false,
-		}, hudCtrl.frame)
+	-- Draggable row of square slots, top-center by default, always visible
+	local function buildSlotsPanel()
+		local panel = UI.new("Frame", {
+			Name = "SlotsPanel",
+			BackgroundTransparency = 1, BorderSizePixel = 0,
+			ZIndex = 5, Visible = state.slotsPanel, Active = true,
+		}, gui)
+
 		for i = 1, SLOT_COUNT do
 			local cell = UI.new("Frame", {
-				Size = UDim2.fromOffset(20, 20),
-				Position = UDim2.fromOffset((i - 1) * 23, 0),
-				BackgroundColor3 = C.panel, BorderSizePixel = 0, ZIndex = 7,
-			}, row)
+				BackgroundColor3 = Color3.fromRGB(30, 32, 31),
+				BorderSizePixel = 0, ZIndex = 7,
+			}, panel)
 			UI.corner(cell, 4); UI.stroke(cell, C.lineBright, 1, 0.35)
 			local img = UI.new("ImageLabel", {
 				Size = UDim2.new(1, -2, 1, -2), Position = UDim2.fromOffset(1, 1),
@@ -4553,23 +5111,56 @@ do
 			lbl.ZIndex = 9
 			iconCtrl.hudSlots[i] = { frame = cell, image = img, label = lbl }
 		end
-		iconCtrl.hudRow = row
+
+		local handle = UI.handleButton(panel, 12)
+		handle.Name = "DragHandle"
+		dragUI.makeDraggable(panel, handle, function() iconCtrl.slotsDragged = true end,
+			function() return panel.Visible end)
+
+		iconCtrl.hudPanel = panel
+		iconCtrl.hudRow = panel
+		iconCtrl.applySlotsLayout()
 	end
-	buildHudRow()
+
+	function iconCtrl.applySlotsLayout()
+		local panel = iconCtrl.hudPanel
+		if not panel then return end
+		panel.Visible = state.slotsPanel
+		local count = math.clamp(math.floor(state.slotsCount or 5), 3, SLOT_COUNT)
+		local sz = math.clamp(math.floor(state.slotsSize or 42), 24, 80)
+		local gap = 4
+		local pad = 4
+		local width = pad * 2 + count * sz + (count - 1) * gap
+		local height = pad * 2 + sz
+		panel.Size = UDim2.fromOffset(width, height)
+		if not iconCtrl.slotsDragged then
+			panel.Position = UDim2.new(0.5, -math.floor(width / 2), 0, 12)
+		end
+		for i, s in ipairs(iconCtrl.hudSlots) do
+			s.frame.Size = UDim2.fromOffset(sz, sz)
+			s.frame.Position = UDim2.fromOffset(pad + (i - 1) * (sz + gap), pad)
+			s.frame.Visible = (i <= count)
+			if i <= count then
+				s.label.TextSize = math.max(8, math.floor(sz * 0.36))
+			end
+		end
+	end
+	buildSlotsPanel()
 
 	function iconCtrl.updateHud(targetInfo)
-		local row = iconCtrl.hudRow
-		if not row then return end
+		local panel = iconCtrl.hudPanel
+		if not panel then return end
+		panel.Visible = state.slotsPanel
 		local player = targetInfo and targetInfo.player
 		local items, sig = {}, ""
-		if player and state.espIcons and state.target then
+		if player and state.espIcons then
 			local cache = getInventory(player)
 			items, sig = cache.items, cache.sig
 		end
-		row.Visible = state.espIcons and state.target and player ~= nil
 		if iconCtrl.hudSig == sig then return end
 		iconCtrl.hudSig = sig
-		for i, slot in ipairs(iconCtrl.hudSlots) do applySlot(slot, items[i]) end
+		local count = math.clamp(math.floor(state.slotsCount or 5), 3, SLOT_COUNT)
+		for i = 1, count do applySlot(iconCtrl.hudSlots[i], items[i]) end
 	end
 
 	function iconCtrl.update(now, cam)
@@ -4579,9 +5170,12 @@ do
 	function iconCtrl.cleanup()
 		pcall(function() if iconCtrl.layer then iconCtrl.layer:Destroy() end end)
 		iconCtrl.layer = nil
+		pcall(function() if iconCtrl.hudPanel then iconCtrl.hudPanel:Destroy() end end)
+		iconCtrl.hudPanel = nil
 		table.clear(iconCtrl.espSlots)
 		table.clear(iconCtrl.cache)
 		table.clear(iconCtrl.iconMap)
+		iconCtrl.mapSeeded = nil
 	end
 end
 
@@ -4701,7 +5295,7 @@ end, { tooltip = "Master ESP switch" })
 addToggle(secEsp, "Icons", function() return state.espIcons end, function(v)
 	state.espIcons = v
 	if hudCtrl.apply then hudCtrl.apply() end
-end, { tooltip = "6 inventory icons under each player and in Target HUD" })
+end, { tooltip = "6 inventory icons under each player and in the slots panel" })
 addToggle(secEsp, "Auto Scale", function() return state.espAutoScale end, function(v) state.espAutoScale = v end, { tooltip = "Scale ESP to screen resolution" })
 addSlider(secEsp, "ESP Scale", 50, 250, function() return state.espScale end, function(v) state.espScale = v end, { suf = "%" })
 addSlider(secEsp, "Max Distance", 100, 10000, function() return state.espMaxDistance end, function(v) state.espMaxDistance = v end, { suf = " st" })
@@ -4788,8 +5382,6 @@ addToggle(secCrosshair, "Outline", function() return state.crosshairOutline end,
 addToggle(secCrosshair, "Rotate", function() return state.crosshairRotate end, function(v) state.crosshairRotate = v end, { tooltip = "Spin the crosshair" })
 addSlider(secCrosshair, "Rotate Speed", 10, 360, function() return state.crosshairRotateSpeed end, function(v) state.crosshairRotateSpeed = v end, { suf = " deg/s" })
 
-
-
 -- ================================ LEGIT ======================================
 local secAimbot = tabLegit:Section({ name = "Aimbot", side = "left" })
 addToggle(secAimbot, "Aimbot", function() return state.aimbot end, function(v)
@@ -4818,6 +5410,14 @@ addDropdown(secAimFov, "FOV Style", { "Ring (Circle)", "Dotted Circle", "Dashed 
 	function() return ({ "Ring (Circle)", "Dotted Circle", "Dashed Circle" })[state.fovStyle] end,
 	function(v) state.fovStyle = indexOf({ "Ring (Circle)", "Dotted Circle", "Dashed Circle" }, v) end)
 addColor(secAimFov, "FOV Color", function() return state.fovColor end, function(c) state.fovColor = c end)
+addToggle(secAimFov, "Rainbow", function() return state.fovRainbow end, function(v) state.fovRainbow = v end,
+	{ tooltip = "Rainbow FOV circle like the crosshair" })
+addToggle(secAimFov, "Outline", function() return state.fovOutline end, function(v) state.fovOutline = v end,
+	{ tooltip = "Black outline around the FOV circle, like ESP boxes" })
+addSlider(secAimFov, "Outline Strength", 0.5, 6, function() return state.fovOutlineStrength end, function(v) state.fovOutlineStrength = v end,
+	{ dec = 10, suf = " px", tooltip = "Outline thickness; 1 is a thin border like ESP boxes" })
+addToggle(secAimFov, "RMB FOV Boost", function() return state.rmbFovBoost end, function(v) state.rmbFovBoost = v end,
+	{ tooltip = "With a tool in hand, holding RMB makes the FOV circle 2x bigger" })
 addToggle(secAimFov, "FOV Filled", function() return state.fovFilled end, function(v) state.fovFilled = v end,
 	{ color = { get = function() return state.fovFillColor end, set = function(c) state.fovFillColor = c end } })
 addSlider(secAimFov, "Fill Power", 5, 90, function() return state.fovFillStrength end, function(v) state.fovFillStrength = v end, { suf = "%" })
@@ -4865,6 +5465,12 @@ local secSilentFov = tabRage:Section({ name = "Silent FOV", side = "right" })
 addToggle(secSilentFov, "Show FOV", function() return state.silentShowFov end, function(v) state.silentShowFov = v end)
 addSlider(secSilentFov, "FOV Radius", 10, 1000, function() return state.silentFov end, function(v) state.silentFov = v end, { suf = " px" })
 addColor(secSilentFov, "FOV Color", function() return state.silentFovColor end, function(c) state.silentFovColor = c end)
+addToggle(secSilentFov, "Rainbow", function() return state.silentFovRainbow end, function(v) state.silentFovRainbow = v end,
+	{ tooltip = "Rainbow Silent FOV circle like the crosshair" })
+addToggle(secSilentFov, "Outline", function() return state.silentFovOutline end, function(v) state.silentFovOutline = v end,
+	{ tooltip = "Black outline around the Silent FOV circle, like ESP boxes" })
+addSlider(secSilentFov, "Outline Strength", 0.5, 6, function() return state.silentFovOutlineStrength end, function(v) state.silentFovOutlineStrength = v end,
+	{ dec = 10, suf = " px", tooltip = "Outline thickness; 1 is a thin border like ESP boxes" })
 addToggle(secSilentFov, "FOV Fill", function() return state.silentFovFilled end, function(v) state.silentFovFilled = v end,
 	{ color = { get = function() return state.silentFovFillColor end, set = function(c) state.silentFovFillColor = c end } })
 addSlider(secSilentFov, "Fill Power", 5, 90, function() return state.silentFovFillStrength end, function(v) state.silentFovFillStrength = v end, { suf = "%" })
@@ -4885,6 +5491,14 @@ addToggle(secLocal, "FOV Changer", function() return state.fovChanger end, funct
 	if v then applyFov() else restoreFov() end
 end)
 addSlider(secLocal, "FOV", 60, 120, function() return state.fovValue end, function(v) state.fovValue = v; applyFov() end)
+addToggle(secLocal, "Zoom", function() return state.zoomArmed end, function(v)
+	state.zoomArmed = v
+	if not v then applyFov(1 / 60) end
+end, { bind = "zoom", keybind = "Z", tooltip = "Hold the bind to zoom in (Z by default)" })
+if binds.zoom then binds.zoom.mode = "hold" end
+addSlider(secLocal, "Zoom Strength", 1, 20, function() return state.zoomStrength end, function(v) state.zoomStrength = v end,
+	{ suf = "x", tooltip = "Zoom magnification while holding the Zoom bind" })
+
 addToggle(secLocal, "Motion Blur", function() return state.motionBlur end, function(v) state.motionBlur = v end, { tooltip = "Camera motion blur" })
 addSlider(secLocal, "Blur Strength", 1, 100, function() return state.motionBlurStrength end, function(v) state.motionBlurStrength = v end, { suf = "%" })
 addToggle(secLocal, "Remove Grass", function() return state.removeGrass end, setRemoveGrass)
@@ -5195,6 +5809,20 @@ addSlider(secInterface, "HUD Scale", 60, 150, function() return state.scale end,
 	state.scale = v
 	if hudCtrl.apply then hudCtrl.apply() end
 end, { suf = "%" })
+addToggle(secInterface, "Slots Panel", function() return state.slotsPanel end, function(v)
+	state.slotsPanel = v
+	if iconCtrl.applySlotsLayout then iconCtrl.applySlotsLayout() end
+end, { tooltip = "Draggable row of squares at top-center; always visible" })
+addDropdown(secInterface, "Slots Count", { "3", "4", "5", "6" },
+	function() return tostring(state.slotsCount or 5) end,
+	function(v)
+		state.slotsCount = tonumber(v) or 5
+		if iconCtrl.applySlotsLayout then iconCtrl.applySlotsLayout() end
+	end)
+addSlider(secInterface, "Slots Size", 24, 80, function() return state.slotsSize end, function(v)
+	state.slotsSize = v
+	if iconCtrl.applySlotsLayout then iconCtrl.applySlotsLayout() end
+end, { suf = " px" })
 
 local secAbout = tabUi:Section({ name = "About", side = "right" })
 addButton(secAbout, "Never.Win | Private", function() end)
@@ -5452,7 +6080,12 @@ unloadScript = function()
 	end)
 	try(function() if crosshairCtrl.cleanup then crosshairCtrl.cleanup() end end)
 	try(function()
+		state.fullbright = false
+		if fullBrightConn then pcall(function() fullBrightConn:Disconnect() end); fullBrightConn = nil end
 		Services.Lighting.Ambient = Runtime.defaultAmbient
+		Services.Lighting.ColorShift_Bottom = Runtime.defaultColorShiftBottom
+		Services.Lighting.ColorShift_Top = Runtime.defaultColorShiftTop
+		pcall(Services.RunService.UnbindFromRenderStep, Services.RunService, FOV_BIND_NAME)
 		restoreFov()
 	end)
 
@@ -5551,7 +6184,6 @@ trackConn(Services.RunService.RenderStepped:Connect(safeLoop(function(dt)
 	if aim.isEngaged() and cam and aim.currentTarget then aim.applyToTarget(cam, aim.currentTarget, dt) end
 	aim.updateFovAndSnapline(cam, aim.currentTarget, aim.silentTarget, dt)
 	aim.updateTrajectory(cam)
-	applyFov()
 
 	if fcCtrl.active and cam then
 		local moveSpeed = (Services.UIS:IsKeyDown(Enum.KeyCode.LeftShift) or Services.UIS:IsKeyDown(Enum.KeyCode.RightShift)) and state.freeCamSlowSpeed or state.freeCamSpeed
